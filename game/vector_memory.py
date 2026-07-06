@@ -31,7 +31,7 @@ class VectorMemory:
             return
         try:
             embedding = self._llm_client.embeddings.create(
-                model="text-embedding-3-small", input=text,
+                model="embedding-2", input=text,
             ).data[0].embedding
             self._id_counter += 1
             self._collection.add(
