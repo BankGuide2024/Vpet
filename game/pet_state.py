@@ -3,6 +3,7 @@
 PetState 是游戏中宠物的"数字身份证"，包含基础身份、核心数值、养成数值和性格参数。
 """
 
+import warnings
 from dataclasses import dataclass, field
 from enum import Enum
 from datetime import date
@@ -71,12 +72,17 @@ class PetState:
             if key in self.stats:
                 new_val = self.stats[key] + delta
                 self.stats[key] = max(MIN_VALUE, min(MAX_VALUE, new_val))
+        unknown = [k for k in changes if k not in self.stats]
+        if unknown:
+            warnings.warn(f"update_stats: 未知的属性键被忽略: {unknown}")
 
     def update_growth(self, key: str, delta: int) -> None:
         """更新养成数值，自动 clamp。"""
         if key in self.growth:
             new_val = self.growth[key] + delta
             self.growth[key] = max(MIN_VALUE, min(MAX_VALUE, new_val))
+        else:
+            warnings.warn(f"update_growth: 未知的成长键: '{key}'")
 
     def update_stage(self) -> bool:
         """根据 age_days 更新成长阶段。返回 True 表示阶段发生了变化。"""
@@ -124,8 +130,9 @@ class PetState:
     @classmethod
     def from_dict(cls, data: dict) -> "PetState":
         """从字典反序列化。"""
-        stage_str = data.pop("stage", "幼年期")
+        data_copy = dict(data)  # 不修改原始数据
+        stage_str = data_copy.pop("stage", "幼年期")
         # 映射阶段字符串到枚举
         stage_map = {s.value: s for s in GrowthStage}
         stage = stage_map.get(stage_str, GrowthStage.BABY)
-        return cls(stage=stage, **data)
+        return cls(stage=stage, **data_copy)
