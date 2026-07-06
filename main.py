@@ -1,6 +1,11 @@
 """VPet — 虚拟 AI 宠物桌面养成游戏
 CLI 版本：命令行交互界面，用于验证核心玩法。
 """
+import sys
+# 确保 Windows 终端能正常输出中文
+if sys.platform == "win32":
+    import io
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 import sys
 from game.game_api import GameAPI
@@ -26,7 +31,7 @@ def print_event(event: dict) -> None:
     print("-" * 50)
     print(event['content'])
     print("-" * 50)
-    choices = event.get("choices", [])
+    choices = _get_choices(event)
     for i, choice in enumerate(choices, 1):
         effects_str = ", ".join(
             f"{k}:{'+' if v > 0 else ''}{v}"
@@ -36,8 +41,20 @@ def print_event(event: dict) -> None:
     print("=" * 50)
 
 
+def _get_choices(event: dict) -> list:
+    """归一化事件选项：兼容 choices 和 choices_json 两种 key。"""
+    if "choices" in event and event["choices"]:
+        return event["choices"]
+    raw = event.get("choices_json", "[]")
+    if isinstance(raw, str):
+        import json
+        return json.loads(raw)
+    return raw if isinstance(raw, list) else []
+
+
 def handle_event_loop(api: GameAPI, event: dict) -> None:
     event_id = event["id"]
+    choices = _get_choices(event)
     while True:
         print_event(event)
         choice = input("请选择 (1/2/3): ").strip()
@@ -46,7 +63,7 @@ def handle_event_loop(api: GameAPI, event: dict) -> None:
         except ValueError:
             print("请输入数字!")
             continue
-        if idx < 0 or idx >= len(event.get("choices", [])):
+        if idx < 0 or idx >= len(choices):
             print("选项无效!")
             continue
         result = api.handle_event_choice(event_id, idx)
