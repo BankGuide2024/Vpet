@@ -93,7 +93,18 @@ class GameManager:
             "time_of_day": self.time_engine.get_time_of_day(),
         }
         if pending:
-            result["pending_event"] = pending[0]
+            # 数据库返回的是 choices_json，转成 choices 列表
+            raw = pending[0]
+            choices_data = raw.get("choices_json", "[]")
+            if isinstance(choices_data, str):
+                import json
+                choices_data = json.loads(choices_data)
+            result["pending_event"] = {
+                "id": raw["id"],
+                "title": raw["title"],
+                "content": raw["content"],
+                "choices": choices_data,
+            }
         elif self.event_manager.can_trigger_event():
             result["can_trigger_event"] = True
         if self.pet:
