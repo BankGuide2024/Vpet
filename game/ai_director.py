@@ -240,10 +240,14 @@ class AIDirector:
 
         self._system_base = self._build_system_base(pet_cfg)
 
-        client_kwargs = {"api_key": os.getenv("API_KEY")}
-        if self.base_url:
-            client_kwargs["base_url"] = self.base_url
-        self.client = OpenAI(**client_kwargs)
+        api_key = os.getenv("API_KEY")
+        if api_key:
+            client_kwargs = {"api_key": api_key}
+            if self.base_url:
+                client_kwargs["base_url"] = self.base_url
+            self.client = OpenAI(**client_kwargs)
+        else:
+            self.client = None  # 无 API Key 时全部使用降级模板
 
     def _build_system_base(self, pet_cfg: dict) -> str:
         p = pet_cfg["personality"]
@@ -274,6 +278,9 @@ class AIDirector:
         memories: list[str],
         chat_history: list[dict],
     ) -> str:
+        if self.client is None:
+            return self._fallback_reply(user_message, pet_status_text)
+
         messages = [{"role": "system", "content": self._system_base}]
         status_msg = f"{pet_status_text}\n现在是{time_of_day}。"
         messages.append({"role": "system", "content": status_msg})
@@ -333,6 +340,9 @@ class AIDirector:
         recent_events: list[dict],
         time_of_day: str,
     ) -> dict:
+        if self.client is None:
+            return random.choice(FALLBACK_EVENTS)
+
         prompt = (
             f"为一只虚拟宠物生成一个日常生活随机事件。\n"
             f"宠物当前状态：饥饿度{pet_stats.get('hunger')}/100, "
@@ -374,6 +384,9 @@ class AIDirector:
         pet_personality: dict,
         memories: list[str],
     ) -> dict:
+        if self.client is None:
+            return FALLBACK_STORIES.get(story_type, FALLBACK_STORIES["first_meet"])
+
         prompt = (
             f"为虚拟宠物{pet_name}创作一段剧情叙事。\n"
             f"剧情类型：{story_type}\n"
@@ -406,6 +419,9 @@ class AIDirector:
     # ==================== 记忆提取 ====================
 
     def extract_memory(self, user_msg: str, pet_reply: str) -> str | None:
+        if self.client is None:
+            return None
+
         prompt = (
             "判断以下对话中是否包含值得宠物记住的、关于主人的信息。\n"
             "如果是，请用一句话总结（以“主人”开头）；如果没什么重要信息，回复“无”。\n\n"
