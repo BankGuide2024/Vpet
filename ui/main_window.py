@@ -25,6 +25,8 @@ class MainWindow:
         self.window.configure(bg="#f0f0f0")
         self.window.protocol("WM_DELETE_WINDOW", self._on_close)
 
+        self._last_stats = {}  # 缓存上次的数值，避免重复刷新导致闪烁
+
         self._build_ui()
         self._process_init()
         self._start_refresh()
@@ -107,11 +109,19 @@ class MainWindow:
         self._refresh_all()
 
     def _refresh_all(self) -> None:
-        """刷新所有 UI 组件。"""
+        """刷新所有 UI 组件（仅在数值变化时重绘，避免闪烁）。"""
         state = self.api.get_state()
         pet = state.get("pet")
-        self.pet_widget.update_display(pet)
-        self.stat_bars.update(pet)
+        if not pet:
+            return
+
+        # 只有数值实际变化时才刷新进度条
+        current_stats = {**pet.get("stats", {}), "stage": pet.get("stage", ""),
+                         "age_days": pet.get("age_days", 0)}
+        if current_stats != self._last_stats:
+            self._last_stats = current_stats
+            self.pet_widget.update_display(pet)
+            self.stat_bars.update(pet)
 
     def _on_chat_send(self, text: str) -> None:
         """发送聊天消息。"""
