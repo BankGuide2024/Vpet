@@ -17,6 +17,21 @@ def _load_config() -> dict:
 
 _config = _load_config()
 
+REQUIRED_SECTIONS = ["pet", "growth", "stats", "interactions", "events", "ai", "storage"]
+
+
+def _validate_config(cfg: dict) -> None:
+    """验证配置文件包含所有必需的节。"""
+    for section in REQUIRED_SECTIONS:
+        if section not in cfg:
+            raise ValueError(
+                f"config.yaml 缺少必需的配置节: '{section}'。"
+                f"请检查配置文件是否完整。"
+            )
+
+
+_validate_config(_config)
+
 
 def get_pet_config() -> dict:
     """获取宠物基础设定。"""
