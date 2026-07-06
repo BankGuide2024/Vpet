@@ -68,17 +68,26 @@ class StatEngine:
                 pet.update_growth(key, delta)
                 growth_changes[key] = delta
 
-        # 健康值特殊处理：如果饱腹度极低且喂食，恢复部分健康
+        # 如果健康值较低且喂食，恢复部分健康
         if interaction_type in ("feed_kibble", "feed_snack"):
             if pet.stats["health"] < 50:
                 heal = 5
                 pet.update_stats({"health": heal})
                 stat_changes["health"] = stat_changes.get("health", 0) + heal
 
+        messages = {
+            "feed_kibble": "小橘吃饱了喵~",
+            "feed_snack": "小橘吃零食吃得很开心！",
+            "pet": "小橘舒服地眯起了眼睛~",
+            "play": "小橘玩得很开心！",
+            "chat": "小橘认真地听着...",
+        }
+        message = messages.get(interaction_type, "")
+
         return InteractionResult(
             stat_changes=stat_changes,
             growth_changes=growth_changes,
-            message="",
+            message=message,
             blocked=False,
         )
 
@@ -87,10 +96,10 @@ class StatEngine:
         alerts = []
         threshold = self._stats_cfg["critical_threshold"]
 
-        if pet.stats["hunger"] < threshold:
-            alerts.append("肚子好饿喵...需要吃东西！")
-        elif pet.stats["hunger"] == 0:
+        if pet.stats["hunger"] == 0:
             alerts.append("快饿晕了喵...")
+        elif pet.stats["hunger"] < threshold:
+            alerts.append("肚子好饿喵...需要吃东西！")
 
         if pet.stats["health"] < threshold:
             alerts.append("身体不舒服，可能生病了喵...")
