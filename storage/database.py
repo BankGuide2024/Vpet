@@ -146,17 +146,31 @@ class Database:
         self.conn.commit()
 
     def get_memories(self, keyword: str = "", limit: int = 10) -> list[str]:
+        results = []
+        seen = set()
+
+        # 1. 关键词匹配
         if keyword:
             rows = self.conn.execute(
                 "SELECT content FROM memories WHERE content LIKE ? ORDER BY timestamp DESC LIMIT ?",
                 (f"%{keyword}%", limit),
             ).fetchall()
-        else:
-            rows = self.conn.execute(
-                "SELECT content FROM memories ORDER BY timestamp DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        return [row["content"] for row in rows]
+            for row in rows:
+                if row["content"] not in seen:
+                    results.append(row["content"])
+                    seen.add(row["content"])
+
+        # 2. 补充最近记忆（无论关键词是否匹配，都带上最近的记忆作为上下文）
+        recent = self.conn.execute(
+            "SELECT content FROM memories ORDER BY timestamp DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        for row in recent:
+            if row["content"] not in seen and len(results) < limit:
+                results.append(row["content"])
+                seen.add(row["content"])
+
+        return results
 
     def close(self) -> None:
         self.conn.close()
