@@ -26,6 +26,7 @@ class MainWindow:
         self.window.protocol("WM_DELETE_WINDOW", self._on_close)
 
         self._last_stats = {}  # 缓存上次的数值，避免重复刷新导致闪烁
+        self.mode_label = None
 
         self._build_ui()
         self._process_init()
@@ -41,7 +42,13 @@ class MainWindow:
             top_frame, text="🐱 VPet 虚拟AI宠物",
             font=("Microsoft YaHei", 11, "bold"),
             bg="#ff9800", fg="white",
-        ).pack(pady=4)
+        ).pack(side="left", padx=10, pady=4)
+
+        self.mode_label = tk.Label(
+            top_frame, text="💬 日常", font=("Microsoft YaHei", 9),
+            bg="#ff9800", fg="white",
+        )
+        self.mode_label.pack(side="right", padx=10, pady=4)
 
         # 中间区域（宠物 + 对话）
         middle = tk.Frame(self.window, bg="#f0f0f0")
@@ -114,6 +121,18 @@ class MainWindow:
         pet = state.get("pet")
         if not pet:
             return
+
+        # 更新模式标签
+        if self.mode_label and pet:
+            if pet.get("stats", {}).get("happiness", 60) < 30:
+                mode = "😢 安慰"
+            elif pet.get("stats", {}).get("energy", 90) < 30:
+                mode = "😴 休息"
+            elif pet.get("stats", {}).get("happiness", 60) > 80:
+                mode = "🎾 游戏"
+            else:
+                mode = "💬 日常"
+            self.mode_label.configure(text=mode)
 
         # 只有数值实际变化时才刷新进度条
         current_stats = {**pet.get("stats", {}), "stage": pet.get("stage", ""),

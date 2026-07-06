@@ -443,3 +443,31 @@ class AIDirector:
             return None if result == "无" else result
         except Exception:
             return None
+
+    # ==================== 情感分析 ====================
+
+    def analyze_emotion(self, message: str) -> dict:
+        """分析用户消息的情感。降级时返回 neutral。"""
+        if self.client is None:
+            return {"sentiment": "neutral", "emotion": "平静", "intensity": 1}
+
+        prompt = (
+            "分析用户消息的情绪。只返回 JSON，不要其他内容。\n"
+            '格式：{"sentiment": "positive/negative/neutral", '
+            '"emotion": "开心/难过/生气/焦虑/平静/兴奋/温柔", '
+            '"intensity": 1-10}\n\n'
+            f"用户消息：{message}"
+        )
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model, messages=[{"role": "user", "content": prompt}],
+                max_tokens=60, timeout=3,
+            )
+            content = response.choices[0].message.content.strip()
+            if "```" in content:
+                content = content.split("```")[1]
+                if content.startswith("json"):
+                    content = content[4:]
+            return json.loads(content)
+        except Exception:
+            return {"sentiment": "neutral", "emotion": "平静", "intensity": 1}

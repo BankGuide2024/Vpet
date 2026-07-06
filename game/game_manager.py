@@ -9,6 +9,7 @@ from game.time_engine import TimeEngine
 from game.stat_engine import StatEngine
 from game.event_manager import EventManager
 from game.ai_director import AIDirector, FALLBACK_REPLIES
+from game.vector_memory import VectorMemory
 from storage.database import Database
 import config
 
@@ -26,6 +27,8 @@ class GameManager:
         self.stat_engine = StatEngine()
         self.event_manager = EventManager(self.db)
         self.ai = AIDirector()
+        self.vector_memory = VectorMemory()
+        self._emotion_target = {"happiness": 60, "energy": 90}  # 情绪目标值（用于平滑过渡）
 
         self._chat_history: list[dict] = []
         self._initialized = False
@@ -46,6 +49,11 @@ class GameManager:
         self.time_engine.tick()
         self._save()
         self._initialized = True
+
+        # 迁移旧 SQLite 记忆到向量库
+        old_memories = self.db.get_memories(limit=100)
+        if old_memories:
+            self.vector_memory.migrate_from_db(old_memories)
 
         story = self.ai.generate_story("first_meet", self.pet.name, self.pet.personality, [])
         event_id = self.event_manager.add_event(
@@ -85,6 +93,11 @@ class GameManager:
         self._save()
         self._initialized = True
 
+        # 迁移旧 SQLite 记忆到向量库
+        old_memories = self.db.get_memories(limit=100)
+        if old_memories:
+            self.vector_memory.migrate_from_db(old_memories)
+
         pending = self.event_manager.get_pending()
         result = {
             "is_new": False,
@@ -114,6 +127,7 @@ class GameManager:
     def interact(self, interaction_type: str, content: str = "") -> dict:
         if not self._initialized or not self.pet:
             return {"error": "游戏未初始化"}
+        self._apply_emotion_decay()
         if interaction_type == "chat":
             return self._handle_chat(content)
         self._apply_offline_if_needed()
@@ -164,7 +178,7 @@ class GameManager:
             return {"type": "chat", "message": "（小橘歪着头看你）",
                     "stat_changes": {}, "growth_changes": {}}
 
-        memories = self.db.get_memories(user_message, limit=5)
+        memories = self.vector_memory.search(user_message, limit=5)
         reply = self.ai.chat(
             user_message, self.pet.get_status_text(),
             self.time_engine.get_time_of_day(), memories, self._chat_history,
@@ -190,10 +204,21 @@ class GameManager:
 
         self.db.log_interaction("chat", user_message, {**stat_changes, **growth_changes})
 
+        # 情感分析
+        try:
+            emotion_result = self.ai.analyze_emotion(user_message)
+            if emotion_result.get("sentiment") == "positive":
+                self._emotion_target["happiness"] = min(100, self._emotion_target.get("happiness", 60) + emotion_result.get("intensity", 1) * 3)
+            elif emotion_result.get("sentiment") == "negative":
+                self._emotion_target["happiness"] = max(0, self._emotion_target.get("happiness", 60) - emotion_result.get("intensity", 1) * 3)
+        except Exception:
+            pass
+
         try:
             memory_text = self.ai.extract_memory(user_message, reply)
             if memory_text:
                 self.db.add_memory(memory_text, "general", 1)
+                self.vector_memory.add(memory_text)
         except Exception:
             pass
 
@@ -297,6 +322,17 @@ class GameManager:
             "evolution_branch": self.pet.evolution_branch,
             "stats": dict(self.pet.stats), "growth": dict(self.pet.growth),
         }
+
+    def _apply_emotion_decay(self) -> None:
+        """情感平滑过渡：每步向目标值靠近一点。"""
+        if not self.pet:
+            return
+        for key in ["happiness", "energy"]:
+            current = self.pet.stats.get(key, 60)
+            target = self._emotion_target.get(key, current)
+            if abs(current - target) > 1:
+                step = 1 if target > current else -1
+                self.pet.update_stats({key: step})
 
     def _apply_offline_if_needed(self) -> None:
         if not self.pet:
