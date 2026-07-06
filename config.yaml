@@ -63,9 +63,9 @@ events:
   max_pending_events: 3
 
 ai:
-  provider: "deepseek"
-  model: "deepseek-chat"
-  base_url: "https://api.deepseek.com"
+  provider: "zhipu"
+  model: "glm-4-flash"
+  base_url: "https://open.bigmodel.cn/api/paas/v4"
   chat_timeout_seconds: 3
   event_timeout_seconds: 5
 
