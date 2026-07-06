@@ -1,0 +1,73 @@
+pet:
+  name: "小橘"
+  species: "橘猫"
+  gender: "male"
+  backstory: "一只被主人在雨天的巷子里捡到的橘猫。因为那段流浪的经历，它特别害怕打雷，但也因此格外珍惜现在的生活。"
+  personality:
+    openness: 7
+    conscientiousness: 4
+    extraversion: 8
+    agreeableness: 6
+    neuroticism: 5
+  speaking_style:
+    quirks: ["喵~", "哼!", "诶嘿~"]
+    sentence_length: "short"
+    self_address: "本喵"
+    user_address: "主人"
+
+growth:
+  baby_days: 3
+  teen_days: 14
+
+stats:
+  decay_interval_minutes: 15
+  hunger_decay_rate: 1
+  energy_regen_rate: 1
+  critical_threshold: 20
+  starvation_health_loss: 2
+  starvation_interval_minutes: 60
+  max_value: 100
+  min_value: 0
+  defaults:
+    hunger: 80
+    happiness: 60
+    energy: 90
+    health: 100
+    intimacy: 10
+    intelligence: 5
+    agility: 5
+    charm: 5
+
+interactions:
+  feed_kibble:
+    hunger: 30
+    happiness: 5
+    intimacy: 3
+  feed_snack:
+    hunger: 10
+    happiness: 15
+    intimacy: 5
+  pet:
+    happiness: 10
+    intimacy: 5
+  play:
+    happiness: 15
+    energy: -15
+    intimacy: 8
+  chat:
+    happiness: 5
+    intimacy: 5
+
+events:
+  min_interval_hours: 4
+  max_pending_events: 3
+
+ai:
+  provider: "deepseek"
+  model: "deepseek-chat"
+  base_url: "https://api.deepseek.com"
+  chat_timeout_seconds: 3
+  event_timeout_seconds: 5
+
+storage:
+  db_path: "data/game.db"
