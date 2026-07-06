@@ -1,5 +1,4 @@
 """TimeEngine 测试。"""
-import time
 from datetime import datetime, timedelta
 from game.time_engine import TimeEngine
 
@@ -60,3 +59,48 @@ class TestTimeEngineSerialization:
         d = engine.to_dict()
         restored = TimeEngine.from_dict(d)
         assert restored.is_first_launch() is False
+
+
+class TestTimeEngineDecay:
+    def test_calculate_offline_decay_hunger_decreases(self):
+        engine = TimeEngine()
+        past = datetime.now() - timedelta(minutes=30)
+        engine._last_update = past.isoformat()
+        decay = engine.calculate_offline_decay()
+        assert decay["hunger"] < 0  # 饱腹度下降
+        assert decay["energy"] > 0  # 精力恢复
+        assert decay["hunger"] == -2  # 30 min / 15 = 2 ticks
+
+    def test_clock_tampered_decay_returns_empty(self):
+        engine = TimeEngine()
+        future = datetime.now() + timedelta(minutes=10)
+        engine._last_update = future.isoformat()
+        decay = engine.calculate_offline_decay()
+        assert decay == {}
+
+
+class TestTimeEngineHelpers:
+    def test_should_trigger_event_when_elapsed(self):
+        engine = TimeEngine()
+        past = datetime.now() - timedelta(hours=5)
+        engine._last_update = past.isoformat()
+        assert engine.should_trigger_hourly_event(4) is True
+
+    def test_should_not_trigger_event_when_not_elapsed(self):
+        engine = TimeEngine()
+        past = datetime.now() - timedelta(hours=1)
+        engine._last_update = past.isoformat()
+        assert engine.should_trigger_hourly_event(4) is False
+
+    def test_get_time_of_day_morning(self, monkeypatch):
+        engine = TimeEngine()
+        # Mock datetime.now().hour to return 6
+        import game.time_engine as te
+
+        class MockDatetime(datetime):
+            @classmethod
+            def now(cls):
+                return cls(2026, 7, 6, 6, 0, 0)
+
+        monkeypatch.setattr(te, "datetime", MockDatetime)
+        assert engine.get_time_of_day() == "早上"

@@ -27,18 +27,27 @@ class TimeEngine:
         """记录当前时间为"上次更新时间"（每次互动后调用）。"""
         self._last_update = datetime.now().isoformat()
 
+    def _parse_last_update(self) -> datetime | None:
+        """安全解析 _last_update ISO 字符串。"""
+        if self._last_update is None:
+            return None
+        try:
+            return datetime.fromisoformat(self._last_update)
+        except (ValueError, TypeError):
+            return None
+
     def get_elapsed_seconds(self) -> float:
         """获取距离上次更新的秒数。"""
-        if self._last_update is None:
+        last = self._parse_last_update()
+        if last is None:
             return 0.0
-        last = datetime.fromisoformat(self._last_update)
         return (datetime.now() - last).total_seconds()
 
     def is_clock_tampered(self) -> bool:
         """检测系统时钟是否被回拨（时间倒流）。"""
-        if self._last_update is None:
+        last = self._parse_last_update()
+        if last is None:
             return False
-        last = datetime.fromisoformat(self._last_update)
         return datetime.now() < last
 
     def calculate_offline_decay(self) -> dict:
@@ -48,6 +57,9 @@ class TimeEngine:
             dict: 需要应用的属性变化，如 {"hunger": -5, "energy": 3, "health": -2}
         """
         if self._last_update is None:
+            return {}
+
+        if self.is_clock_tampered():
             return {}
 
         cfg = config.get_stats_config()
